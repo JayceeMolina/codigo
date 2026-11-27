@@ -28,7 +28,7 @@ htmlcov/
 # Local application data
 data/*
 !data/.gitkeep
-storage/
+/storage/
 logs/
 *.log
 
@@ -37,3 +37,6 @@ logs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Ruff cache
+.ruff_cache/
