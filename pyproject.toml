@@ -1,0 +1,45 @@
+# Build system configuration
+[build-system]
+# Package required to build and install Codigo
+requires = ["setuptools>=68"]
+
+# Tells Python which build backend to use
+build-backend = "setuptools.build_meta"
+
+
+# Project metadata and configuration
+[project]
+# Package name used when installing Codigo
+name = "codigo"
+
+# Current project version (we can update this as the project evolves)
+version = "0.1.0"
+
+# Short project description
+description = "A local-first RAG tool for searching and retrieving your own code."
+
+# Minimum supported Python version
+requires-python = ">=3.11"
+
+# Python dependencies will be added here later
+dependencies = []
+
+
+# Command-line entry point
+[project.scripts]
+# Allows users to run Codigo using the `codigo` command
+# Maps the command to the app function inside src/codigo/cli.py
+codigo = "codigo.cli:app"
+
+
+# Package discovery configuration
+[tool.setuptools.packages.find]
+# Tells setuptools to find Python packages inside src/
+where = ["src"]
+
+# Development dependencies
+[project.optional-dependencies]
+dev = [
+    "pytest"
+]
+
