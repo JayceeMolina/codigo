@@ -1,25 +1,95 @@
+import sys
+from pathlib import Path
 from typing import Any
 
 from codigo.embeddings.embedder import embed_chunks
-from codigo.ingestion.chunker import CodeChunk, chunk_python_code
+from codigo.ingestion.chunker import chunk_python_code
+from codigo.ingestion.file_manager import FileChanges, detect_changes, scan_directory
 from codigo.ingestion.file_reader import read_file
 from codigo.retrieval.retriever import retrieve_chunks
-from codigo.storage.vector_db import store_chunks
+from codigo.storage.vector_db import (
+    delete_file_chunks,
+    get_indexed_hashes,
+    replace_file_chunks,
+)
 
 
-def ingest_file(file_path: str) -> list[tuple[CodeChunk, list[float]]]:
-    """Read, chunk, embed, and store a Python source file."""
+# Input:  directory = "examples"
+#
+# Output: FileChanges(new=["monitor.py"], modified=[], unchanged=[], deleted=[])
+#
+# Flow: scan folder -> compare hashes -> delete removed files
+#       -> read, chunk, embed, and store new or modified files
+def ingest_directory(directory: str) -> FileChanges:
+    """Index the new and modified files of a project and remove deleted ones."""
 
-    source_code = read_file(file_path)
-    chunks = chunk_python_code(source_code)
-    embedded_chunks = embed_chunks(chunks)
+    # root         = Path(r"C:\Users\USER\Upskill\codigo\examples")
+    # project_root = r"C:\Users\USER\Upskill\codigo\examples"
+    root = Path(directory).resolve()
+    project_root = str(root)
 
-    stored_count = store_chunks(embedded_chunks, file_path)
-    print(f"Successfully stored {stored_count} code chunks.")
+    # Files on disk right now.
+    # current = {"monitor.py": "aa5c90b2...dadf74"}
+    current = scan_directory(project_root)
 
-    return embedded_chunks
+    # Files already stored in ChromaDB.
+    # First run:  previous = {}
+    # Second run: previous = {"monitor.py": "aa5c90b2...dadf74"}
+    previous = get_indexed_hashes(project_root)
+
+    # First run:  changes.new       = ["monitor.py"]
+    # Second run: changes.unchanged = ["monitor.py"]
+    changes = detect_changes(current, previous)
+
+    # Example: changes.deleted = ["logger.py"] -> its chunks leave ChromaDB.
+    for source_file in changes.deleted:
+        delete_file_chunks(project_root, source_file)
+
+    # Unchanged files are not read or embedded again.
+    # ["alerts.py"] + ["monitor.py"] -> ["alerts.py", "monitor.py"]
+    for source_file in changes.new + changes.modified:
+        try:
+            # root / source_file = r"C:\...\examples\monitor.py"
+            # source_code = "import platform\nimport time\n..."
+            source_code = read_file(str(root / source_file))
+
+            # chunks = [CodeChunk(name="get_cpu_usage", chunk_type="function",
+            #                     start_line=10, end_line=11, content="def ..."), ...]
+            chunks = chunk_python_code(source_code)
+        except (OSError, ValueError) as error:
+            # A previously indexed version stays until the file can be processed.
+            print(f"Skipped {source_file}: {error}")
+            continue
+
+        # Embedding happens before replacement, so an Ollama failure
+        # leaves the old chunks untouched.
+        # embedded_chunks = [(CodeChunk(name="get_cpu_usage", ...), [0.12, -0.34, ...])]
+        embedded_chunks = embed_chunks(chunks)
+
+        # current[source_file] = "aa5c90b2...dadf74"
+        # stored_count = 9
+        stored_count = replace_file_chunks(
+            project_root,
+            source_file,
+            current[source_file],
+            embedded_chunks,
+        )
+        print(f"Indexed {source_file}: {stored_count} code chunks.")
+
+    return changes
 
 
+# Input:  query = "Where is CPU usage calculated?", n_results = 5
+#
+# Output: [
+#     {
+#         "id": r"C:\...\examples:monitor.py:10:get_cpu_usage",
+#         "content": "def get_cpu_usage():\n    return psutil.cpu_percent(1)",
+#         "metadata": {"name": "get_cpu_usage", "source_file": "monitor.py", ...},
+#         "distance": 0.399,
+#     },
+#     ...
+# ]
 def search_code(
     query: str,
     n_results: int = 5,
@@ -30,12 +100,17 @@ def search_code(
 
 
 # Run the ingestion workflow
+# Usage: python -m codigo.ingestion.pipeline examples
 if __name__ == "__main__":
-    file_path = r"C:\Users\USER\Upskill\codigo\examples\monitor.py"
-    chunks = ingest_file(file_path)
+    # sys.argv = [r"C:\...\pipeline.py", "examples"]
+    if len(sys.argv) != 2:
+        sys.exit("Usage: python -m codigo.ingestion.pipeline <directory>")
 
-    for chunk, embedding in chunks:
-        print(f"\nName: {chunk.name}")
-        print(f"Type: {chunk.chunk_type}")
-        print(f"Lines: {chunk.start_line}-{chunk.end_line}")
-        print(f"Embedding dimensions: {len(embedding)}")
+    # result = FileChanges(new=["monitor.py"], modified=[], unchanged=[], deleted=[])
+    result = ingest_directory(sys.argv[1])
+
+    # Output: "New: 1, Modified: 0, Unchanged: 0, Deleted: 0"
+    print(
+        f"\nNew: {len(result.new)}, Modified: {len(result.modified)}, "
+        f"Unchanged: {len(result.unchanged)}, Deleted: {len(result.deleted)}"
+    )
