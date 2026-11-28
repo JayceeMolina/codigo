@@ -15,77 +15,16 @@ DB_PATH = PROJECT_ROOT / "storage" / "chroma"
 COLLECTION_NAME = "code_chunks"
 
 
-# Input:
-#     embedded_chunks = [(CodeChunk(name="get_cpu_usage", ...), [0.12, -0.34, ...])]
-#     source_file     = r"C:\Users\USER\Upskill\codigo\examples\monitor.py"
-#
-# Output: 9 (number of chunks saved for monitor.py)
-def store_chunks(
-    # embedded_chunks = [(CodeChunk(...), [0.12, -0.34, 0.56, ...]),]
-    embedded_chunks: list[tuple[CodeChunk, list[float]]],
-    source_file: str,  # source_file = r"C:\Users\USER\Upskill\codigo\examples\monitor.py"
-) -> int:
-    """Persist code chunks and their embeddings in ChromaDB."""
-
-    if not embedded_chunks:
-        return (
-            0  # returns 0 because this function returns an integer because of -> int.
-        )
+# Input:  nothing
+# Output: the ChromaDB collection object named "code_chunks"
+def _get_collection():
+    """Open the persistent collection, creating it if it doesn't exist."""
 
     # chromadb.PersistentClient() creates a connection to a local ChromaDB database.
     client = chromadb.PersistentClient(path=str(DB_PATH))
 
     # Get the existing collection or create it if it doesn't exist.
     # collection = ChromaDB collection named "code_chunks".
-    collection = client.get_or_create_collection(name=COLLECTION_NAME)
-
-    ids = []
-    documents = []
-    metadatas = []
-    embeddings = []
-
-    # Convert the source file path into an absolute, resolved path.
-    # Example: "C:your-path\monitor.py"
-    source_path = str(Path(source_file).resolve())
-
-    # Split each (CodeChunk, embedding) pair into four lists.
-    # Position 0 in every list belongs to the same chunk:
-    # ids[0]        = r"C:\...\examples\monitor.py:10:get_cpu_usage"
-    # documents[0]  = "def get_cpu_usage():\n    return psutil.cpu_percent(1)"
-    # embeddings[0] = [0.12, -0.34, 0.56, ...]  (768 numbers)
-    # metadatas[0]  = {"name": "get_cpu_usage", "start_line": 10, ...}
-    for chunk, embedding in embedded_chunks:
-        ids.append(f"{source_path}:{chunk.start_line}:{chunk.name}")
-        documents.append(chunk.content)
-        embeddings.append(embedding)
-
-        # Append the current chunk's metadata to the empty list.
-        metadatas.append(
-            {
-                "name": chunk.name,
-                "chunk_type": chunk.chunk_type,
-                "start_line": chunk.start_line,
-                "end_line": chunk.end_line,
-                "source_file": source_path,
-            }
-        )
-    # Send all prepared lists to ChromaDB as one batch.
-    collection.upsert(
-        ids=ids,
-        documents=documents,
-        metadatas=metadatas,
-        embeddings=embeddings,
-    )
-
-    return len(ids)
-
-
-# Input:  nothing
-# Output: the ChromaDB collection object named "code_chunks"
-def _get_collection():
-    """Open the persistent collection, creating it if it doesn't exist."""
-
-    client = chromadb.PersistentClient(path=str(DB_PATH))
     return client.get_or_create_collection(name=COLLECTION_NAME)
 
 
@@ -196,6 +135,7 @@ def replace_file_chunks(
         # [0.12, -0.34, 0.56, ...]
         embeddings.append(embedding)
 
+        # Append the current chunk's metadata to the list.
         # source_file is now relative ("monitor.py"), and the project
         # folder is kept separately in project_root.
         metadatas.append(
@@ -213,6 +153,7 @@ def replace_file_chunks(
 
     # Save the new chunks first, so a failed write keeps the old version.
     # upsert() updates an existing ID and inserts a new one.
+    # Send all prepared lists to ChromaDB as one batch.
     if ids:
         collection.upsert(
             ids=ids,
