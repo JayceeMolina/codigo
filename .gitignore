@@ -1,8 +1,8 @@
 # Test files
 
 # User-provided codebases
-codebases/*
-!codebases/.gitkeep
+# codebases/*
+# !codebases/.gitkeep
 
 # Environment variables and secrets
 .env
