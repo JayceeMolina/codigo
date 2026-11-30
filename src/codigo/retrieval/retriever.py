@@ -12,6 +12,12 @@ COLLECTION_NAME = "code_chunks"
 EMBEDDING_MODEL = "nomic-embed-text"
 DEFAULT_N_RESULTS = 5
 
+# Chunks farther than this from the question are treated as unrelated.
+# A lower distance means a closer match. Measured on examples/monitor.py:
+# "How do I check memory?"  -> closest chunk 0.69 (kept)
+# "...about Flask api?"     -> closest chunk 0.93 (rejected)
+MAX_DISTANCE = 0.85
+
 
 def retrieve_chunks(
     query: str,
@@ -74,7 +80,8 @@ def retrieve_chunks(
 
     # Example ChromaDB response:
     # results = {
-    #     "ids": [["monitor.py:10:get_cpu_usage", "monitor.py:20:check_cpu_alert"]],
+    #     "ids": [[r"C:\...\examples:monitor.py:10:get_cpu_usage",
+    #              r"C:\...\examples:monitor.py:20:check_cpu_alert"]],
     #     "documents": [["def get_cpu_usage(): ...", "def check_cpu_alert(): ..."]],
     #     "metadatas": [[
     #         {"name": "get_cpu_usage", "chunk_type": "function",
@@ -88,6 +95,11 @@ def retrieve_chunks(
     # [0] accesses the first query's results because we submitted one question.
 
     # Combine corresponding IDs, code, metadata, and distances.
+    # Keep only the chunks within MAX_DISTANCE:
+    # "How do I check memory?"
+    # distances = [0.69, 0.84, 0.87, 0.91, 0.94] -> keeps 0.69 and 0.84
+    # "How do I send an email?"
+    # distances = [1.16, 1.16, 1.19, 1.20, 1.21] -> keeps nothing: []
     retrieved_chunks = [
         {
             "id": chunk_id,
@@ -102,12 +114,13 @@ def retrieve_chunks(
             results["distances"][0],
             strict=True,
         )
+        if distance <= MAX_DISTANCE
     ]
 
     # Example output:
     # retrieved_chunks = [
     #     {
-    #         "id": "monitor.py:10:get_cpu_usage",
+    #         "id": r"C:\...\examples:monitor.py:10:get_cpu_usage",
     #         "content": "def get_cpu_usage(): ...",
     #         "metadata": {
     #             "name": "get_cpu_usage",

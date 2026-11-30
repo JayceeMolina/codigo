@@ -9,8 +9,8 @@ GENERATION_MODEL = "qwen2.5:1.5b"
 #
 # retrieved_chunks = [
 #     {
-#         "id": "monitor.py:10:get_cpu_usage",
-#         "content": "def get_cpu_usage():\n    return psutil.cpu_percent()",
+#         "id": r"C:\...\examples:monitor.py:10:get_cpu_usage",
+#         "content": "def get_cpu_usage():\n    return psutil.cpu_percent(1)",
 #         "metadata": {
 #             "name": "get_cpu_usage",
 #             "chunk_type": "function",
@@ -23,6 +23,39 @@ GENERATION_MODEL = "qwen2.5:1.5b"
 #     {...},
 #     {...}
 # ]
+#
+# Output:
+# "- monitor.py (lines 10-11): get_cpu_usage
+#  - monitor.py (lines 20-29): check_cpu_alert"
+def format_sources(retrieved_chunks: list[dict[str, Any]]) -> str:
+    """Build a source list from the metadata of the retrieved chunks."""
+
+    # One line per chunk, in retrieval order (closest match first).
+    # metadata = {"source_file": "monitor.py", "start_line": 10,
+    #             "end_line": 11, "name": "get_cpu_usage", ...}
+    # line     = "- monitor.py (lines 10-11): get_cpu_usage"
+    lines = [
+        f"- {chunk['metadata']['source_file']} "
+        f"(lines {chunk['metadata']['start_line']}-"
+        f"{chunk['metadata']['end_line']}): "
+        f"{chunk['metadata']['name']}"
+        for chunk in retrieved_chunks
+    ]
+
+    # ["- ...get_cpu_usage", "- ...check_cpu_alert"] -> one string, one per line.
+    return "\n".join(lines)
+
+
+# query = "Where is CPU usage calculated?"
+#
+# retrieved_chunks = [{"id": ..., "content": ..., "metadata": {...}}, ...]
+#
+# Output:
+# "CPU usage is calculated in get_cpu_usage().
+#
+#  Sources (retrieved context):
+#  - monitor.py (lines 10-11): get_cpu_usage
+#  - monitor.py (lines 20-29): check_cpu_alert"
 def generate_answer(
     query: str,
     retrieved_chunks: list[dict[str, Any]],
@@ -46,7 +79,7 @@ def generate_answer(
     # Lines: 10-11
     # Code:
     # def get_cpu_usage():
-    #     return psutil.cpu_percent()"
+    #     return psutil.cpu_percent(1)"
     #
     # Multiple formatted chunks are separated by a blank line.
     context = "\n\n".join(
@@ -108,14 +141,22 @@ def generate_answer(
     #
     # Extract the generated answer and remove surrounding whitespace.
     # Output: "CPU usage is calculated in get_cpu_usage()."
-    return response["message"]["content"].strip()
+    answer = response["message"]["content"].strip()
+
+    # The source list comes from ChromaDB metadata, not from the LLM,
+    # so file names and line numbers are always included.
+    # sources = "- monitor.py (lines 10-11): get_cpu_usage\n- ..."
+    sources = format_sources(retrieved_chunks)
+
+    # Output: answer text, a blank line, then the source list.
+    return f"{answer}\n\nSources (retrieved context):\n{sources}"
 
 
 if __name__ == "__main__":
     from codigo.retrieval.retriever import retrieve_chunks
 
     # Example question sent to the retriever.
-    query = "Who are you?"
+    query = "Is there a code on the database about Flask api?"
 
     # Retrieve matching code chunks from ChromaDB.
     # Output: list of dictionaries containing code and metadata.
