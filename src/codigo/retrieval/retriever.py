@@ -13,9 +13,9 @@ EMBEDDING_MODEL = "nomic-embed-text"
 DEFAULT_N_RESULTS = 5
 
 # Chunks farther than this from the question are treated as unrelated.
-# A lower distance means a closer match. Measured on examples/monitor.py:
-# "How do I check memory?"  -> closest chunk 0.69 (kept)
-# "...about Flask api?"     -> closest chunk 0.93 (rejected)
+# A lower distance means a closer match. Measured on the server monitor codebase:
+# "Where is the log file saved?" -> logger.py setup code 0.79 (kept)
+# "Is there Flask API code?"     -> closest chunk 0.91 (rejected)
 MAX_DISTANCE = 0.85
 
 
@@ -38,7 +38,9 @@ def retrieve_chunks(
     client = chromadb.PersistentClient(path=str(DB_PATH))
 
     # Access the collection containing previously indexed code chunks.
-    collection = client.get_collection(name=COLLECTION_NAME)
+    # Before the first ingestion it does not exist yet, so an empty one is
+    # created instead of raising an error: count = 0 -> return [].
+    collection = client.get_or_create_collection(name=COLLECTION_NAME)
 
     # Check whether any code chunks have been indexed.
     # Example: collection_count = 9
@@ -96,10 +98,10 @@ def retrieve_chunks(
 
     # Combine corresponding IDs, code, metadata, and distances.
     # Keep only the chunks within MAX_DISTANCE:
-    # "How do I check memory?"
-    # distances = [0.69, 0.84, 0.87, 0.91, 0.94] -> keeps 0.69 and 0.84
+    # "Where is the log file saved?"
+    # distances = [0.76, 0.79, 0.81, 0.87, 0.87] -> keeps 0.76, 0.79, and 0.81
     # "How do I send an email?"
-    # distances = [1.16, 1.16, 1.19, 1.20, 1.21] -> keeps nothing: []
+    # distances = [1.11, 1.11, 1.12, 1.13, 1.14] -> keeps nothing: []
     retrieved_chunks = [
         {
             "id": chunk_id,
