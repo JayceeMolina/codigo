@@ -1,3 +1,4 @@
+from pathlib import Path
 from typing import Any
 
 import ollama
@@ -13,13 +14,14 @@ GENERATION_OPTIONS = {"temperature": 0}
 #
 # retrieved_chunks = [
 #     {
-#         "id": r"C:\...\examples:monitor.py:10:get_cpu_usage",
+#         "id": r"C:\...\windows-linux-server-monitor:monitor.py:11:get_cpu_usage",
 #         "content": "def get_cpu_usage():\n    return psutil.cpu_percent(1)",
 #         "metadata": {
 #             "name": "get_cpu_usage",
 #             "chunk_type": "function",
-#             "start_line": 10,
-#             "end_line": 11,
+#             "start_line": 11,
+#             "end_line": 12,
+#             "project_root": r"C:\...\codebases\windows-linux-server-monitor",
 #             "source_file": "monitor.py"
 #         },
 #         "distance": 0.399
@@ -28,18 +30,31 @@ GENERATION_OPTIONS = {"temperature": 0}
 #     {...}
 # ]
 #
+# Output: "windows-linux-server-monitor/monitor.py"
+def _source_path(metadata: dict[str, Any]) -> str:
+    """Return a chunk's file path, starting with its project folder name."""
+
+    # metadata["project_root"] = r"C:\...\codebases\windows-linux-server-monitor"
+    # project_name             = "windows-linux-server-monitor"
+    project_name = Path(metadata["project_root"]).name
+
+    return f"{project_name}/{metadata['source_file']}"
+
+
+# retrieved_chunks = [{"id": ..., "content": ..., "metadata": {...}}, ...]
+#
 # Output:
-# "- monitor.py (lines 10-11): get_cpu_usage
-#  - monitor.py (lines 20-29): check_cpu_alert"
+# "- windows-linux-server-monitor/monitor.py (lines 11-12): get_cpu_usage
+#  - windows-linux-server-monitor/monitor.py (lines 21-30): check_cpu_alert"
 def format_sources(retrieved_chunks: list[dict[str, Any]]) -> str:
     """Build a source list from the metadata of the retrieved chunks."""
 
     # One line per chunk, in retrieval order (closest match first).
-    # metadata = {"source_file": "monitor.py", "start_line": 10,
-    #             "end_line": 11, "name": "get_cpu_usage", ...}
-    # line     = "- monitor.py (lines 10-11): get_cpu_usage"
+    # metadata = {"source_file": "monitor.py", "start_line": 11,
+    #             "end_line": 12, "name": "get_cpu_usage", ...}
+    # line     = "- windows-linux-server-monitor/monitor.py (lines 11-12): ..."
     lines = [
-        f"- {chunk['metadata']['source_file']} "
+        f"- {_source_path(chunk['metadata'])} "
         f"(lines {chunk['metadata']['start_line']}-"
         f"{chunk['metadata']['end_line']}): "
         f"{chunk['metadata']['name']}"
@@ -58,8 +73,8 @@ def format_sources(retrieved_chunks: list[dict[str, Any]]) -> str:
 # "CPU usage is calculated in get_cpu_usage().
 #
 #  Sources (retrieved context):
-#  - monitor.py (lines 10-11): get_cpu_usage
-#  - monitor.py (lines 20-29): check_cpu_alert"
+#  - windows-linux-server-monitor/monitor.py (lines 11-12): get_cpu_usage
+#  - windows-linux-server-monitor/monitor.py (lines 21-30): check_cpu_alert"
 def generate_answer(
     query: str,
     retrieved_chunks: list[dict[str, Any]],
@@ -77,10 +92,10 @@ def generate_answer(
         return "I couldn't find relevant code in the indexed files."
 
     # Convert each retrieved chunk into formatted text.
-    # "Source: monitor.py
+    # "Source: windows-linux-server-monitor/monitor.py
     # Name: get_cpu_usage
     # Type: function
-    # Lines: 10-11
+    # Lines: 11-12
     # Code:
     # def get_cpu_usage():
     #     return psutil.cpu_percent(1)"
@@ -88,7 +103,7 @@ def generate_answer(
     # Multiple formatted chunks are separated by a blank line.
     context = "\n\n".join(
         (
-            f"Source: {chunk['metadata']['source_file']}\n"
+            f"Source: {_source_path(chunk['metadata'])}\n"
             f"Name: {chunk['metadata']['name']}\n"
             f"Type: {chunk['metadata']['chunk_type']}\n"
             f"Lines: {chunk['metadata']['start_line']}-"
@@ -106,7 +121,7 @@ def generate_answer(
     #     },
     #     {
     #         "role": "user",
-    #         "content": "Retrieved code context:\nSource: monitor.py\n..."
+    #         "content": "Retrieved code context:\nSource: windows-linux-.../...\n..."
     #                    "\n\nQuestion:\nWhere is CPU usage calculated?"
     #     }
     # ]
@@ -157,7 +172,7 @@ def generate_answer(
 
     # The source list comes from ChromaDB metadata, not from the LLM,
     # so file names and line numbers are always included.
-    # sources = "- monitor.py (lines 10-11): get_cpu_usage\n- ..."
+    # sources = "- windows-linux-server-monitor/monitor.py (lines 11-12): ...\n- ..."
     sources = format_sources(retrieved_chunks)
 
     # Output: answer text, a blank line, then the source list.
