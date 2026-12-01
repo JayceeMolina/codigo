@@ -3,7 +3,9 @@ from typing import Any
 
 import ollama
 
-GENERATION_MODEL = "qwen2.5:1.5b"
+# Select which model to use (comment out the others)
+# GENERATION_MODEL = "qwen2.5:1.5b"
+GENERATION_MODEL = "qwen3.5:2b"
 
 # temperature 0 makes the model pick the most likely words, so the same
 # question and context give more consistent answers.
@@ -128,6 +130,7 @@ def generate_answer(
     # options = {"temperature": 0}
     response = ollama.chat(
         model=GENERATION_MODEL,
+        think=False,  # think=False: skip the model's reasoning step and return only the answer.
         options=GENERATION_OPTIONS,
         messages=[
             {
@@ -144,6 +147,9 @@ def generate_answer(
                     "from one file to another. "
                     "Describe what the code does. Paths written in comments may "
                     "be outdated examples, so do not present them as real paths. "
+                    "Name the function or setting from the context that answers "
+                    "the question, and say what it calls, does, and returns. "
+                    "Do not write new example code or add general knowledge about libraries. "
                     "Keep the answer short and direct. "
                     "Include source file names and line numbers when relevant."
                 ),
@@ -183,7 +189,7 @@ if __name__ == "__main__":
     from codigo.retrieval.retriever import retrieve_chunks
 
     # Example question sent to the retriever.
-    query = "Is there a code on the database about Flask api?"
+    query = "Where is network usage monitored?"
 
     # Retrieve matching code chunks from ChromaDB.
     # Output: list of dictionaries containing code and metadata.
