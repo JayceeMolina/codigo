@@ -2,6 +2,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+import ollama
+
 from codigo.embeddings.embedder import embed_chunks
 from codigo.ingestion.chunker import chunk_python_code
 from codigo.ingestion.file_manager import FileChanges, detect_changes, scan_directory
@@ -65,7 +67,18 @@ def ingest_directory(directory: str) -> FileChanges:
         # leaves the old chunks untouched.
         # source_file = "monitor.py" is added to each chunk's embedding text.
         # embedded_chunks = [(CodeChunk(name="get_cpu_usage", ...), [0.12, -0.34, ...])]
-        embedded_chunks = embed_chunks(chunks, source_file)
+        try:
+            embedded_chunks = embed_chunks(chunks, source_file)
+        except ollama.ResponseError as error:
+            # 404 means the model is not downloaded, so every file would fail.
+            if error.status_code == 404:
+                raise
+
+            # Ollama rejected this file, e.g. a chunk too long to embed.
+            # Its new hash is not stored, so the next run tries it again.
+            # Output: "Skipped big_file.py: <Ollama error message>"
+            print(f"Skipped {source_file}: {error}")
+            continue
 
         # current[source_file] = "aa5c90b2...dadf74"
         # stored_count = 9
