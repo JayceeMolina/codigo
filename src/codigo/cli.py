@@ -13,7 +13,7 @@ from codigo.retrieval.retriever import retrieve_chunks
 # Output (printed): one "Indexed ..." line per file that needed embedding,
 #                   then "New: 7, Modified: 0, Unchanged: 0, Deleted: 0"
 def _run_ingest(args: argparse.Namespace) -> None:
-    """Index a project folder."""
+    """Ingest a project folder."""
 
     changes = ingest_directory(args.directory)
 
@@ -46,7 +46,7 @@ def _run_ask(args: argparse.Namespace) -> None:
         _answer_question(args.question)
         return
 
-    print('Ask about your indexed code. Type "exit" to quit.')
+    print('Ask about your ingested code. Type "exit" to quit.')
 
     while True:
         try:
@@ -64,23 +64,57 @@ def _run_ask(args: argparse.Namespace) -> None:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    """Define the commands: codigo ingest <directory>, codigo ask [question]."""
+    """Define the commands: codigo ingest FOLDER, codigo ask [QUESTION]."""
 
     parser = argparse.ArgumentParser(
         prog="codigo",
-        description="Ask questions about your own Python code, locally.",
+        usage="codigo <command> [arguments]",
+        description=(
+            "Codigo answers questions about your own code, using AI models "
+            "that run on your computer."
+        ),
+        epilog=(
+            "examples:\n"
+            '  codigo ingest "C:\\Users\\you\\projects\\my-project"\n'
+            '  codigo ask "What is the disk threshold?"\n'
+            "  codigo ask\n"
+            "\n"
+            "Run codigo <command> --help for details about one command."
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
-    commands = parser.add_subparsers(dest="command", required=True)
+    commands = parser.add_subparsers(
+        title="commands", dest="command", metavar="<command>", required=True
+    )
 
-    ingest = commands.add_parser("ingest", help="index a project folder")
-    ingest.add_argument("directory", help="folder containing your .py files")
+    ingest = commands.add_parser(
+        "ingest",
+        usage="codigo ingest FOLDER",
+        help="read a project folder and store its code so it can be searched",
+        description=(
+            "Read the code in FOLDER and store it for searching. Files that have "
+            "not changed since the last run are skipped."
+        ),
+    )
+    ingest.add_argument(
+        "directory", metavar="FOLDER", help="path to the project folder"
+    )
     ingest.set_defaults(run=_run_ingest)
 
-    ask = commands.add_parser("ask", help="ask a question about indexed code")
+    ask = commands.add_parser(
+        "ask",
+        usage="codigo ask [QUESTION]",
+        help="ask a question about the code you have ingested",
+        description=(
+            "Answer QUESTION using the code you have ingested. Without a "
+            "question, start an interactive session."
+        ),
+    )
     ask.add_argument(
         "question",
+        metavar="QUESTION",
         nargs="?",
-        help="your question in quotes; leave out to ask several in a row",
+        help='your question in quotes; leave out to ask several ("exit" quits)',
     )
     ask.set_defaults(run=_run_ask)
 
