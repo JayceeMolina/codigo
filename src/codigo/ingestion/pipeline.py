@@ -1,6 +1,5 @@
 import sys
 from pathlib import Path
-from typing import Any
 
 import ollama
 
@@ -8,7 +7,6 @@ from codigo.embeddings.embedder import embed_chunks
 from codigo.ingestion.chunker import chunk_python_code
 from codigo.ingestion.file_manager import FileChanges, detect_changes, scan_directory
 from codigo.ingestion.file_reader import read_file
-from codigo.retrieval.retriever import retrieve_chunks
 from codigo.storage.vector_db import (
     delete_file_chunks,
     get_indexed_hashes,
@@ -91,26 +89,6 @@ def ingest_directory(directory: str) -> FileChanges:
         print(f"Ingested {source_file}: {stored_count} code chunks.")
 
     return changes
-
-
-# Input:  query = "Where is CPU usage calculated?", n_results = 5
-#
-# Output: [
-#     {
-#         "id": r"C:\...\examples:monitor.py:10:get_cpu_usage",
-#         "content": "def get_cpu_usage():\n    return psutil.cpu_percent(1)",
-#         "metadata": {"name": "get_cpu_usage", "source_file": "monitor.py", ...},
-#         "distance": 0.399,
-#     },
-#     ...
-# ]
-def search_code(
-    query: str,
-    n_results: int = 5,
-) -> list[dict[str, Any]]:
-    """Search for code chunks relevant to a user's query."""
-
-    return retrieve_chunks(query, n_results)
 
 
 # Run the ingestion workflow

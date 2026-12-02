@@ -208,6 +208,7 @@ Each chunk is stored with its code, vector and metadata: name, type (`imports`, 
 - **Python only for now.** The chunker reads code with Python's AST, so only Python is understood. `SUPPORTED_EXTENSIONS` and `MAX_FILE_SIZE` in `src/codigo/ingestion/file_reader.py` can be adjusted, but adding another extension, such as `.js`, is not enough: the file would be skipped because it isn't valid Python. Supporting another language needs a new chunker.
 - **Small local model:** answers can occasionally be incomplete or include paths copied from code comments. Always check the source list, which is always accurate.
 - **Very large functions** are not split into smaller pieces.
+- **Only the closest matches are searched.** Codigo reads the 5 chunks closest to your question, so a question that asks for everything of one kind, such as "what commands does it have?", can come back incomplete. Ask about a specific function or feature, or name it directly, such as `set_value`.
 
 ## Troubleshooting
 
