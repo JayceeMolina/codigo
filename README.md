@@ -108,9 +108,9 @@ codigo ingest ~/projects/my-project
 Output:
 
 ```text
-Indexed config.py: 1 code chunks.
-Indexed monitor.py: 11 code chunks.
-Indexed tests/test_monitor.py: 7 code chunks.
+Ingested config.py: 1 code chunks.
+Ingested monitor.py: 11 code chunks.
+Ingested tests/test_monitor.py: 7 code chunks.
 
 New: 3, Modified: 0, Unchanged: 0, Deleted: 0
 ```

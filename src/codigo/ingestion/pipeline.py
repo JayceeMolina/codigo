@@ -88,7 +88,7 @@ def ingest_directory(directory: str) -> FileChanges:
             current[source_file],
             embedded_chunks,
         )
-        print(f"Indexed {source_file}: {stored_count} code chunks.")
+        print(f"Ingested {source_file}: {stored_count} code chunks.")
 
     return changes
 

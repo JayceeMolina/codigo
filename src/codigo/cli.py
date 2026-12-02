@@ -10,7 +10,7 @@ from codigo.retrieval.retriever import retrieve_chunks
 
 # Input:  args.directory = r"codebases\windows-linux-server-monitor"
 #
-# Output (printed): one "Indexed ..." line per file that needed embedding,
+# Output (printed): one "Ingested ..." line per file that needed embedding,
 #                   then "New: 7, Modified: 0, Unchanged: 0, Deleted: 0"
 def _run_ingest(args: argparse.Namespace) -> None:
     """Ingest a project folder."""
