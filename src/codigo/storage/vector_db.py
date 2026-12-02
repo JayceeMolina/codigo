@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import chromadb
@@ -116,7 +116,7 @@ def replace_file_chunks(
     old_ids = _get_file_ids(collection, project_root, source_file)
 
     # indexed_at = "2026-11-28T07:34:00.123456+00:00"
-    indexed_at = datetime.now(timezone.utc).isoformat()
+    indexed_at = datetime.now(UTC).isoformat()
 
     ids = []
     documents = []
