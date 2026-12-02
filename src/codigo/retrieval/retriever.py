@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,86 @@ DEFAULT_N_RESULTS = 5
 # "Where is the log file saved?" -> logger.py setup code 0.79 (kept)
 # "Is there Flask API code?"     -> closest chunk 0.91 (rejected)
 MAX_DISTANCE = 0.85
+
+# Most chunks added because their function or class name appears in the question.
+MAX_NAME_MATCHES = 3
+
+# Any run of letters, digits and underscores: "load_dotenv", "DotEnv", "What"
+_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+
+# Input:  "What does load_dotenv do?"       -> Output: ["load_dotenv"]
+#         "How does DotEnv.get work?"       -> Output: ["DotEnv"]  ("get" is a plain word)
+#         "What does `run` do in the CLI?"  -> Output: ["run"]     (backticks name it)
+#         "How do I get the CPU cores?"     -> Output: []          (ordinary words)
+def _extract_names(query: str) -> list[str]:
+    """Return the words of a question that are written like code names."""
+
+    # Words inside backticks are always treated as names: `run`
+    # backticked = ["run"]
+    backticked = [
+        word for text in re.findall(r"`([^`]+)`", query) for word in _WORD.findall(text)
+    ]
+
+    names = list(backticked)
+
+    for word in _WORD.findall(query):
+        # snake_case: "load_dotenv"
+        has_underscore = "_" in word.strip("_")
+
+        # CamelCase: "DotEnv" has a capital after its first letter.
+        # "What" and "CPU" do not qualify.
+        is_camel_case = any(c.isupper() for c in word[1:]) and any(
+            c.islower() for c in word
+        )
+
+        if has_underscore or is_camel_case:
+            names.append(word)
+
+    # dict.fromkeys() removes repeated names and keeps their order.
+    # Names under 3 characters cannot be searched reliably.
+    return [name for name in dict.fromkeys(names) if len(name) >= 3]
+
+
+# Input:  collection = the "code_chunks" collection, names = ["load_dotenv"]
+#
+# Output: [
+#     {
+#         "id": r"C:\...\python-dotenv:src/dotenv/main.py:431:load_dotenv",
+#         "content": "def load_dotenv(\n    dotenv_path=None, ...",
+#         "metadata": {"name": "load_dotenv", "chunk_type": "function", ...},
+#         "distance": 0.0,
+#     },
+# ]
+#
+# A chunk matches when its code contains "def load_dotenv(" or "class DotEnv:".
+# Distance 0.0 marks an exact name match instead of a similarity score.
+def _find_chunks_by_name(collection: Any, names: list[str]) -> list[dict[str, Any]]:
+    """Find the chunks that define the functions or classes named in a question."""
+
+    if not names:
+        return []
+
+    # One condition per way a name can be defined.
+    # ["def load_dotenv(", "class load_dotenv:", "class load_dotenv("]
+    conditions = [
+        {"$contains": definition}
+        for name in names
+        for definition in (f"def {name}(", f"class {name}:", f"class {name}(")
+    ]
+
+    results = collection.get(
+        where_document=(conditions[0] if len(conditions) == 1 else {"$or": conditions}),
+        limit=MAX_NAME_MATCHES,
+        include=["documents", "metadatas"],
+    )
+
+    return [
+        {"id": chunk_id, "content": document, "metadata": metadata, "distance": 0.0}
+        for chunk_id, document, metadata in zip(
+            results["ids"], results["documents"], results["metadatas"], strict=True
+        )
+    ]
 
 
 def retrieve_chunks(
@@ -48,6 +129,11 @@ def retrieve_chunks(
 
     if collection_count == 0:
         return []
+
+    # Chunks that define a function or class named in the question.
+    # "What does load_dotenv do?" -> the load_dotenv chunk, even when tests that
+    # mention it sit closer in meaning.
+    name_matches = _find_chunks_by_name(collection, _extract_names(query))
 
     # Convert the user's question into a 768-dimensional embedding.
     response = ollama.embed(
@@ -118,6 +204,17 @@ def retrieve_chunks(
         )
         if distance <= MAX_DISTANCE
     ]
+
+    # Name matches come first, then the closest chunks by meaning without
+    # repeating a chunk. At most n_results chunks are returned.
+    # name_matches   = [load_dotenv]
+    # retrieved      = [test_load_dotenv_file_stream, DotEnv, __all__]
+    # -> [load_dotenv, test_load_dotenv_file_stream, DotEnv, __all__]
+    matched_ids = {chunk["id"] for chunk in name_matches}
+    retrieved_chunks = (
+        name_matches
+        + [chunk for chunk in retrieved_chunks if chunk["id"] not in matched_ids]
+    )[:n_results]
 
     # Example output:
     # retrieved_chunks = [
