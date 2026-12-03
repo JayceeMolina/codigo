@@ -21,6 +21,12 @@ description = "A local-first RAG tool for searching and retrieving your own code
 # Minimum supported Python version
 requires-python = ">=3.11"
 
+# Text shown on the package page
+readme = "README.md"
+
+# Package author
+authors = [{ name = "Jaycee Molina" }]
+
 # Packages installed together with Codigo
 dependencies = [
     # Vector database: stores code chunks, embeddings, and metadata
@@ -53,3 +59,8 @@ dev = [
 [tool.pytest.ini_options]
 # Plain `pytest` collects tests from tests/ only, not from user codebases
 testpaths = ["tests"]
+
+
+# Project links
+[project.urls]
+Repository = "https://github.com/JayceeMolina/codigo"
