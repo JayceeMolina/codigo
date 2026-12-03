@@ -7,7 +7,6 @@ codebases/*
 # Environment variables and secrets
 .env
 .env.*
-!.env.example
 
 # Virtual environments
 .venv/
