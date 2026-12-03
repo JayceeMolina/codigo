@@ -1,8 +1,8 @@
-# Test files
+# Your own projects: everything in codebases/ is ignored except the sample
+codebases/*
+!codebases/windows-linux-server-monitor/
 
-# User-provided codebases
-# codebases/*
-# !codebases/.gitkeep
+# Test files
 
 # Environment variables and secrets
 .env
@@ -26,11 +26,10 @@ build/
 htmlcov/
 
 # Local application data
-data/*
-!data/.gitkeep
 /storage/
 logs/
 *.log
+reports/
 
 # IDE and operating system
 .vscode/

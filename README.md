@@ -115,7 +115,14 @@ Ingested tests/test_monitor.py: 7 code chunks.
 New: 3, Modified: 0, Unchanged: 0, Deleted: 0
 ```
 
-You can ingest as many projects as you like. The repository's `codebases/` folder is just a convenient place to keep them, but it is not required.
+You can ingest as many projects as you like. To try Codigo right away, the repository includes a small sample project, [windows-linux-server-monitor](codebases/windows-linux-server-monitor):
+
+```bash
+codigo ingest codebases/windows-linux-server-monitor
+codigo ask "What is the CPU threshold?"
+```
+
+Your own projects can live anywhere on your computer. Any other folder you create inside `codebases/` is ignored by git, so your code is never committed by accident. The `codebases/` folder is only a convenience: delete it if you don't want the sample, and Codigo works exactly the same.
 
 ### 2. Ask questions
 
@@ -196,7 +203,7 @@ codigo/
 │   ├── retrieval/retriever.py  # finds the closest chunks for a question
 │   └── llm/assistant.py        # builds the prompt and generates the answer
 ├── tests/                      # automated tests
-├── codebases/                  # an optional place for the projects you ingest
+├── codebases/                  # a sample project to try; other projects here are git-ignored
 ├── storage/chroma/             # the local database (created automatically)
 └── pyproject.toml
 ```
@@ -228,7 +235,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-Run `pytest` from the repository root. It runs the tests in `tests/` only, which cover the file reader, the chunker and change detection.
+Run `pytest` from the repository root. It runs the tests in `tests/` only, which cover the file reader, the chunker, change detection and the retriever's name matching.
 
 ## License
 
